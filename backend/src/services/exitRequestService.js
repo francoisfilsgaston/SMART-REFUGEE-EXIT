@@ -242,3 +242,104 @@ export const approveExitRequestService = async (requestId, adminId) => {
     // 7. Retourner la demande approuvée
     return approvedRequest;
 };
+
+// Service pour rejeter une demande de sortie
+export const rejectExitRequestService = async (requestId, adminId, rejectionReason) => {
+
+    // 1. Vérifier que l'administrateur existe
+    const admin = await User.findById(adminId);
+
+    if (!admin) {
+        throw new Error("Administrateur introuvable.");
+    }
+
+    // 2. Vérifier que le compte de l'administrateur est actif
+    if (!admin.isActive) {
+        throw new Error("Ce compte administrateur est désactivé.");
+    }
+
+    // 3. Vérifier le rôle de l'administrateur
+    const authorizedRoles = [
+        USER_ROLES.SUPER_ADMIN,
+        USER_ROLES.CAMP_ADMIN
+    ];
+
+    if (!authorizedRoles.includes(admin.role)) {
+        throw new Error(
+            "Vous n'avez pas l'autorisation de rejeter cette demande."
+        );
+    }
+
+    // 4. Vérifier que le motif de rejet est fourni
+    if (
+        typeof rejectionReason !== "string" ||
+        rejectionReason.trim().length < 5
+    ) {
+        throw new Error(
+            "Le motif du rejet doit contenir au moins 5 caractères."
+        );
+    }
+
+    if (rejectionReason.trim().length > 500) {
+        throw new Error(
+            "Le motif du rejet ne peut pas dépasser 500 caractères."
+        );
+    }
+
+    // 5. Vérifier que la demande existe
+    const existingRequest = await ExitRequest.findById(requestId);
+
+    if (!existingRequest) {
+        throw new Error("Demande de sortie introuvable.");
+    }
+
+    // 6. Vérifier que l'administrateur est affecté au camp concerné
+    if (
+        admin.role === USER_ROLES.CAMP_ADMIN &&
+        !admin.assignedCamps.some(
+            campId => campId.toString() === existingRequest.camp.toString()
+        )
+    ) {
+        throw new Error(
+            "Vous n'êtes pas autorisé à traiter les demandes de ce camp."
+        );
+    }
+
+    // 7. Vérifier le statut actuel de la demande
+    const allowedStatuses = ["PENDING", "UNDER_REVIEW"];
+
+    if (!allowedStatuses.includes(existingRequest.status)) {
+        throw new Error(
+            "Cette demande ne peut pas être rejetée avec son statut actuel."
+        );
+    }
+
+    // 8. Rejeter la demande
+    const rejectedRequest = await ExitRequest.findOneAndUpdate(
+        {
+            _id: requestId,
+            status: { $in: allowedStatuses }
+        },
+        {
+            $set: {
+                status: "REJECTED",
+                reviewedBy: admin._id,
+                reviewedAt: new Date(),
+                rejectionReason: rejectionReason.trim()
+            }
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!rejectedRequest) {
+        throw new Error(
+            "La demande a déjà été traitée par un autre administrateur."
+        );
+    }
+
+    // 9. Retourner la demande rejetée
+    return rejectedRequest;
+};
