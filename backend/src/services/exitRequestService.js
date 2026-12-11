@@ -1,0 +1,158 @@
+import ExitRequest from "../models/ExitRequest.js";
+import Refugee from "../models/Refugee.js";
+import Camp from "../models/Camp.js";
+import Ticket from "../models/Ticket.js";
+
+// Obtenir la date actuelle au Burundi
+const getBurundiToday = () => {
+
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Bujumbura",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).formatToParts(new Date());
+
+    const year = parts.find(p => p.type === "year").value;
+    const month = parts.find(p => p.type === "month").value;
+    const day = parts.find(p => p.type === "day").value;
+
+    return `${year}-${month}-${day}`;
+};
+
+//Service pour Créer une demande de sortie
+export const createExitRequestService = async (requestData) => {
+
+    //1.  Vérifier les dates de la demande
+    const { departureDate, returnDate } = requestData;
+
+    // Vérifier le format des dates
+    const isValidDate = (date) => {
+        if (
+            typeof date !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(date)
+        ) {
+            return false;
+        }
+
+        const parsedDate = new Date(`${date}T00:00:00.000Z`);
+
+        return !Number.isNaN(parsedDate.getTime()) &&
+            parsedDate.toISOString().slice(0, 10) === date;
+    };
+
+    if (!isValidDate(departureDate) || !isValidDate(returnDate)) {
+        throw new Error("Les dates doivent être valides et au format YYYY-MM-DD.");
+    }
+
+    // Vérifier que le départ n'est pas dans le passé
+    const today = getBurundiToday();
+
+    if (departureDate < today) {
+        throw new Error(
+            "La date de départ ne peut pas être antérieure à aujourd'hui."
+        );
+    }
+
+    // Vérifier que le retour est après le départ
+    if (returnDate <= departureDate) {
+        throw new Error(
+            "La date de retour doit être après la date de départ."
+        );
+    }
+
+
+    // 2. Vérifier que le réfugié existe
+    const existingRefugee = await Refugee.findById(
+        requestData.refugee
+    );
+
+    if (!existingRefugee) {
+        throw new Error("Réfugié introuvable.");
+    }
+
+    // 3. Vérifier que le dossier du réfugié est actif
+    if (!existingRefugee.isActive) {
+        throw new Error("Ce dossier de réfugié est désactivé.");
+    }
+
+    // 4. Vérifier si le réfugié possède déjà une demande en cours
+    const existingRequest = await ExitRequest.findOne({
+        refugee: existingRefugee._id,
+        status: {
+            $in: ["PENDING", "UNDER_REVIEW"]
+        }
+    });
+
+    if (existingRequest) {
+        throw new Error(
+            "Vous avez déjà une demande de sortie en cours de traitement."
+        );
+    }
+
+    // Vérifier les anciennes demandes approuvées
+    const approvedRequests = await ExitRequest.find({
+        refugee: existingRefugee._id,
+        status: "APPROVED"
+    });
+
+    // Examiner les billets associés aux demandes approuvées
+    for (const request of approvedRequests) {
+
+        const existingTicket = await Ticket.findOne({
+            exitRequest: request._id
+        });
+
+        // Aucun billet n'a encore été délivré
+        if (!existingTicket) {
+            throw new Error(
+                "Votre demande précédente est approuvée, mais le billet n'a pas encore été délivré."
+            );
+        }
+
+        // Le billet a été révoqué
+        if (existingTicket.status === "REVOKED") {
+            throw new Error(
+                "Votre billet précédent a été révoqué. Une autorisation administrative est nécessaire."
+            );
+        }
+
+        // Vérifier la date réelle d'expiration
+        if (existingTicket.expiresAt > new Date()) {                //new Date() permet d'obtenir la date et l'heure actuelles de l'ordinateur qui exécute le serveur Node.js
+            throw new Error(
+                "Vous possédez déjà un billet de sortie encore valide."
+            );
+        }
+    }
+
+    // 3. Vérifier que le camp existe
+    const existingCamp = await Camp.findById(
+        existingRefugee.camp
+    );
+
+    if (!existingCamp) {
+        throw new Error("Le camp du réfugié est introuvable.");
+    }
+
+    // 4. Vérifier que le camp est actif
+    if (!existingCamp.isActive) {
+        throw new Error("Le camp du réfugié est désactivé.");
+    }
+
+    // 5. Préparer les données de la demande
+    const newRequestData = {
+        refugee: existingRefugee._id,
+        camp: existingRefugee.camp,
+        reason: requestData.reason,
+        destination: requestData.destination,
+        departureDate: requestData.departureDate,
+        returnDate: requestData.returnDate
+    };
+
+    // 6. Créer la demande
+    const newExitRequest = await ExitRequest.create(
+        newRequestData
+    );
+
+    return newExitRequest;
+};
