@@ -2,6 +2,7 @@ import ExitRequest from "../models/ExitRequest.js";
 import Refugee from "../models/Refugee.js";
 import Camp from "../models/Camp.js";
 import Ticket from "../models/Ticket.js";
+import User, { USER_ROLES } from "../models/User.js";
 
 // Obtenir la date actuelle au Burundi
 const getBurundiToday = () => {
@@ -155,4 +156,89 @@ export const createExitRequestService = async (requestData) => {
     );
 
     return newExitRequest;
+};
+
+// Service pour approuver une demande de sortie
+export const approveExitRequestService = async (requestId, adminId) => {
+
+    // 1. Vérifier que l'administrateur existe
+    const admin = await User.findById(adminId);
+
+    if (!admin) {
+        throw new Error("Administrateur introuvable.");
+    }
+
+    // 2. Vérifier que le compte de l'administrateur est actif
+    if (!admin.isActive) {
+        throw new Error("Ce compte administrateur est désactivé.");
+    }
+
+    // 3. Vérifier le rôle de l'administrateur
+    const authorizedRoles = [
+        USER_ROLES.SUPER_ADMIN,
+        USER_ROLES.CAMP_ADMIN
+    ];
+
+    if (!authorizedRoles.includes(admin.role)) {
+        throw new Error(
+            "Vous n'avez pas l'autorisation d'approuver cette demande."
+        );
+    }
+
+    // 4. Vérifier que la demande existe
+    const existingRequest = await ExitRequest.findById(requestId);
+
+    if (!existingRequest) {
+        throw new Error("Demande de sortie introuvable.");
+    }
+
+    // Vérifier que l'administrateur est affecté au camp concerné
+    if (
+        admin.role === USER_ROLES.CAMP_ADMIN &&
+        !admin.assignedCamps.some(
+            campId => campId.toString() === existingRequest.camp.toString()
+        )
+    ) {
+        throw new Error(
+            "Vous n'êtes pas autorisé à traiter les demandes de ce camp."
+        );
+    }
+
+    // 5. Vérifier le statut actuel de la demande
+    const allowedStatuses = ["PENDING", "UNDER_REVIEW"];
+
+    if (!allowedStatuses.includes(existingRequest.status)) {
+        throw new Error(
+            "Cette demande ne peut pas être approuvée avec son statut actuel."
+        );
+    }
+
+    // 6. Mettre à jour la demande
+    const approvedRequest = await ExitRequest.findOneAndUpdate(
+        {
+            _id: requestId,
+            status: { $in: allowedStatuses }
+        },
+        {
+            $set: {
+                status: "APPROVED",
+                reviewedBy: admin._id,
+                reviewedAt: new Date(),
+                rejectionReason: null
+            }
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!approvedRequest) {
+        throw new Error(
+            "La demande a déjà été traitée par un autre administrateur."
+        );
+    }
+
+    // 7. Retourner la demande approuvée
+    return approvedRequest;
 };
