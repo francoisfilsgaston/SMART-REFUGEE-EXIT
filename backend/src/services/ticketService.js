@@ -1,0 +1,174 @@
+import { randomBytes, createHash } from "node:crypto";      //randomBytes: Générer un jeton aléatoire sécurisé.    createHash: Calculer l'empreinte du jeton.
+
+import Ticket from "../models/Ticket.js";
+import ExitRequest from "../models/ExitRequest.js";
+import User, { USER_ROLES } from "../models/User.js";
+
+// Obtenir la date actuelle au Burundi    :Notre application doit respecter le calendrier du Burundi, même si le serveur est hébergé dans un autre pays.
+const getBurundiToday = () => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Bujumbura",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).formatToParts(new Date());
+
+    const year = parts.find(p => p.type === "year").value;
+    const month = parts.find(p => p.type === "month").value;
+    const day = parts.find(p => p.type === "day").value;
+
+    return `${year}-${month}-${day}`;
+};
+
+// Convertir une date MongoDB en date calendrier du Burundi   :   Cette fonction nous permettra de comparer les dates sans nous tromper à cause des heures ou des fuseaux horaires
+const toBurundiDate = (date) => {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Bujumbura",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).format(new Date(date));
+};
+
+// Service pour créer un billet de sortie
+export const createTicketService = async (requestId, adminId) => {
+
+    // 1. Vérifier que l'administrateur existe
+    const admin = await User.findById(adminId);
+
+    if (!admin) {
+        throw new Error("Administrateur introuvable.");
+    }
+
+    // 2. Vérifier que le compte est actif
+    if (!admin.isActive) {
+        throw new Error("Ce compte administrateur est désactivé.");
+    }
+
+    // 3. Vérifier le rôle de l'administrateur
+    const authorizedRoles = [
+        USER_ROLES.SUPER_ADMIN,
+        USER_ROLES.CAMP_ADMIN
+    ];
+
+    if (!authorizedRoles.includes(admin.role)) {
+        throw new Error(
+            "Vous n'avez pas l'autorisation de délivrer un billet."
+        );
+    }
+
+    // 4. Vérifier que la demande existe
+    const existingRequest = await ExitRequest.findById(requestId);
+
+    if (!existingRequest) {
+        throw new Error("Demande de sortie introuvable.");
+    }
+
+    // 5. Vérifier l'affectation au camp
+    if (
+        admin.role === USER_ROLES.CAMP_ADMIN &&
+        !admin.assignedCamps.some(
+            campId =>
+                campId.toString() === existingRequest.camp.toString()
+        )
+    ) {
+        throw new Error(
+            "Vous n'êtes pas autorisé à délivrer un billet pour ce camp."
+        );
+    }
+
+    // 6. Vérifier que la demande est approuvée
+    if (existingRequest.status !== "APPROVED") {
+        throw new Error(
+            "Seules les demandes approuvées peuvent recevoir un billet."
+        );
+    }
+
+    // 7. Vérifier les dates
+    const today = getBurundiToday();
+
+    const departureDate = toBurundiDate(
+        existingRequest.departureDate
+    );
+
+    const returnDate = toBurundiDate(
+        existingRequest.returnDate
+    );
+
+    // Le départ ne peut pas être dans le passé
+    if (departureDate < today) {
+        throw new Error(
+            "La date de départ est déjà passée. Une nouvelle validation administrative est nécessaire."
+        );
+    }
+
+    // Le retour doit être après la date de délivrance
+    if (returnDate <= today) {
+        throw new Error(
+            "La date de retour doit être postérieure à la date de délivrance du billet."
+        );
+    }
+
+    // 8. Vérifier qu'un billet n'existe pas déjà
+    const existingTicket = await Ticket.findOne({
+        exitRequest: requestId
+    });
+
+    if (existingTicket) {
+        throw new Error(
+            "Un billet existe déjà pour cette demande."
+        );
+    }
+
+    // 9. Générer un jeton sécurisé
+    const qrToken = randomBytes(32).toString("hex");            //Cette instruction génère une valeur aléatoire difficile à deviner
+
+    const qrTokenHash = createHash("sha256")                   //Nous enregistrons uniquement l'empreinte dans MongoDB.  Pour éviter de stocker directement le jeton secret utilisé pour vérifier le billet.  Le jeton original sera utilisé pour construire le QR code.
+        .update(qrToken)
+        .digest("hex");
+
+    // 10. Générer un numéro unique
+    const ticketNumber =
+        `SRE-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+
+    // 11. Préparer les dates de validité
+    const [depYear, depMonth, depDay] = departureDate
+        .split("-")
+        .map(Number);
+
+    const [retYear, retMonth, retDay] = returnDate
+        .split("-")
+        .map(Number);
+
+    // Début de validité : minuit au Burundi
+    const validFrom = new Date(
+        Date.UTC(depYear, depMonth - 1, depDay, -2, 0, 0, 0)
+    );
+
+    // Expiration : fin de la journée de retour au Burundi
+    const expiresAt = new Date(
+        Date.UTC(retYear, retMonth - 1, retDay, 21, 59, 59, 999)
+    );
+
+    // 12. Créer le billet dans MongoDB
+    const newTicket = await Ticket.create({
+        exitRequest: requestId,
+        ticketNumber,
+        qrTokenHash,
+        issuedBy: admin._id,
+        validFrom,
+        expiresAt,
+        status: "ACTIVE"
+    });
+
+    // 13. Préparer les informations du billet sans exposer son empreinte
+    const ticketData = newTicket.toObject();
+
+    delete ticketData.qrTokenHash;                                          //qrTokenHash: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code.   Nous ne devons jamais transmettre qrTokenHash au client.
+
+    // 14. Retourner le billet et le jeton destiné au QR code
+    return {
+        ticket: ticketData,
+        qrToken                                                           //qrToken: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code
+    };
+};

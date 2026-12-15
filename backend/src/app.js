@@ -7,6 +7,7 @@ import rateLimit from "express-rate-limit";
 import campRoutes from "./routes/campRoutes.js";
 import refugeeRoutes from "./routes/refugeeRoutes.js"
 import exitRequestRoutes from "./routes/exitRequestRoutes.js"
+import ticketRoutes from "./routes/ticketRoutes.js";
 
 const app = express();
 
@@ -56,6 +57,7 @@ app.get("/", (req, res) => {
 app.use("/api/camps", campRoutes);
 app.use("/api/refugees", refugeeRoutes);
 app.use("/api/exit-requests", exitRequestRoutes);
+app.use("/api/tickets", ticketRoutes);
 
 // ==========================================
 // 4. ROUTE INCONNUE

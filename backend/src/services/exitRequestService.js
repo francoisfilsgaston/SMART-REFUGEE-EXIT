@@ -545,10 +545,9 @@ export const getExitRequestsByCampService = async (campId, adminId) => {
     // 5. Vérifier l'affectation de l'administrateur au camp
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
-        !admin.assignedCamps.some(                             //.some() vérifie si au moins un élément d’un tableau satisfait une condition. Il renvoie true dès qu’il en trouve un, sinon false.
-
+        !admin.assignedCamps.some(                                              //.some() vérifie si au moins un élément d’un tableau satisfait une condition. Il renvoie true dès qu’il en trouve un, sinon false.
             assignedCampId =>
-                assignedCampId.toString() === campId.toString()
+                assignedCampId.toString() === campId.toString()                 //il vérifie s’il existe un assignedCampId égal à campId
         )
     ) {
         throw new Error(
@@ -558,7 +557,7 @@ export const getExitRequestsByCampService = async (campId, adminId) => {
 
     // 6. Rechercher les demandes du camp
     const requests = await ExitRequest.find({
-        camp: campId                          //Elle demande a MongoDB de recuperer uniquement les demandes dont les champs camp correspond a l'identifiant fourni.
+        camp: campId                                             //Elle demande a MongoDB de recuperer uniquement les demandes dont les champs camp correspond a l'identifiant fourni.
     })
         .populate("refugee", "officialId fullName")
         .populate("camp", "name code province commune")
