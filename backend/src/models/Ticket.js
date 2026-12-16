@@ -32,7 +32,7 @@ const ticketSchema = new mongoose.Schema({
     qrTokenHash: {
         type: String,
         required: true,
-        select: false
+        select: false      //Ne pas récupérer automatiquement ce champ lors des recherches dans MongoDB
     },
 
     // Agent ayant délivré le ticket

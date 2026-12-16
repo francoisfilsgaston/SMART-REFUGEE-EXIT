@@ -5,6 +5,10 @@ import Ticket from "../models/Ticket.js";
 import ExitRequest from "../models/ExitRequest.js";
 import User, { USER_ROLES } from "../models/User.js";
 
+import { generateTicketPdf } from "../utils/generateTicketPdf.js";
+import Refugee from "../models/Refugee.js";
+import Camp from "../models/Camp.js";
+
 // Obtenir la date actuelle au Burundi    :Notre application doit respecter le calendrier du Burundi, même si le serveur est hébergé dans un autre pays.
 const getBurundiToday = () => {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -165,6 +169,33 @@ export const createTicketService = async (requestId, adminId) => {
         status: "ACTIVE"
     });
 
+    // Récupérer les informations du réfugié
+    const refugee = await Refugee.findById(
+        existingRequest.refugee
+    );
+
+    if (!refugee) {
+        throw new Error("Réfugié introuvable.");
+    }
+
+    // Récupérer les informations du camp
+    const camp = await Camp.findById(
+        existingRequest.camp
+    );
+
+    if (!camp) {
+        throw new Error("Camp introuvable.");
+    }
+
+    // Générer le document PDF du billet
+    const pdfDocument = generateTicketPdf(
+        newTicket,
+        refugee,
+        existingRequest,
+        camp,
+        qrImage
+    );
+
     // 13. Préparer les informations du billet sans exposer son empreinte
     const ticketData = newTicket.toObject();
 
@@ -173,7 +204,8 @@ export const createTicketService = async (requestId, adminId) => {
     // 14. Retourner le billet et le jeton destiné au QR code
     return {
         ticket: ticketData,   //Informations du billet
-        qrToken,             //qrToken: Le jeton original qui servira a generer le QR code
-        qrImage             //Image du QR code générée
+        // qrToken,           //qrToken: Le jeton original qui servira a generer le QR code, commenter car notre qrImage contient deja qrToken
+        qrImage,             //Image du QR code générée
+        pdfDocument          //	Document PDF généré par PDFKit
     };
 };
