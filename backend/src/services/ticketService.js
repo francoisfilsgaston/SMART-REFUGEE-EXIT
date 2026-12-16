@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";      //randomBytes: Générer un jeton aléatoire sécurisé.    createHash: Calculer l'empreinte du jeton.
+import QRCode from "qrcode";
 
 import Ticket from "../models/Ticket.js";
 import ExitRequest from "../models/ExitRequest.js";
@@ -127,6 +128,9 @@ export const createTicketService = async (requestId, adminId) => {
         .update(qrToken)
         .digest("hex");
 
+    // Générer l'image du QR code à partir du jeton
+    const qrImage = await QRCode.toDataURL(qrToken);      //toDataURL(): transforme le jeton en image QR au format Data URL.
+
     // 10. Générer un numéro unique
     const ticketNumber =
         `SRE-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -164,11 +168,12 @@ export const createTicketService = async (requestId, adminId) => {
     // 13. Préparer les informations du billet sans exposer son empreinte
     const ticketData = newTicket.toObject();
 
-    delete ticketData.qrTokenHash;                                          //qrTokenHash: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code.   Nous ne devons jamais transmettre qrTokenHash au client.
+    delete ticketData.qrTokenHash;  //qrTokenHash: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code
 
     // 14. Retourner le billet et le jeton destiné au QR code
     return {
-        ticket: ticketData,
-        qrToken                                                           //qrToken: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code
+        ticket: ticketData,   //Informations du billet
+        qrToken,             //qrToken: Le jeton original qui servira a generer le QR code
+        qrImage             //Image du QR code générée
     };
 };

@@ -18,7 +18,7 @@ export const createTicket = async (req, res) => {
             success: true,
             message: "Billet de sortie créé avec succès.",
             data: result.ticket,
-            qrToken: result.qrToken
+            qrCode: result.qrImage
         });
 
     } catch (error) {
