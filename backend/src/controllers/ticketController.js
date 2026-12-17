@@ -67,10 +67,10 @@ export const createTicket = async (req, res) => {
 export const verifyTicket = async (req, res) => {
     try {
         // Récupérer le jeton envoyé par le client
-        const { qrToken } = req.body;
+        const { qrToken, agentId } = req.body;
 
         // Appeler le service de vérification
-        const result = await verifyTicketService(qrToken);
+        const result = await verifyTicketService(qrToken, agentId, req.ip);
 
         // Retourner le résultat
         res.status(200).json({

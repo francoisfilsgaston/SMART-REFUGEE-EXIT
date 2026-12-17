@@ -9,6 +9,8 @@ import { generateTicketPdf } from "../utils/generateTicketPdf.js";
 import Refugee from "../models/Refugee.js";
 import Camp from "../models/Camp.js";
 
+import { createTicketVerificationLogService } from "./auditLogService.js";
+
 // Obtenir la date actuelle au Burundi    :Notre application doit respecter le calendrier du Burundi, même si le serveur est hébergé dans un autre pays.
 const getBurundiToday = () => {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -211,13 +213,23 @@ export const createTicketService = async (requestId, adminId) => {
 };
 
 // Service pour vérifier un billet avec son QR code
-export const verifyTicketService = async (qrToken) => {
+export const verifyTicketService = async (qrToken, agentId = null, ipAddress = null) => {
+
+    //  ---------------------------------------------------------------   
+    // Fonction interne pour enregistrer chaque vérification
+    const logVerification = async (ticketId, status) => {
+        await createTicketVerificationLogService(
+            ticketId,
+            agentId,
+            ipAddress,
+            status
+        );
+    };
+    //  -------------------------------------------------------------------   
 
     // 1. Vérifier le format du jeton
-    if (
-        typeof qrToken !== "string" ||
-        !/^[a-f0-9]{64}$/i.test(qrToken)
-    ) {
+    if (typeof qrToken !== "string" || !/^[a-f0-9]{64}$/i.test(qrToken)) {
+        await logVerification(null, "INVALID");
         return {
             valid: false,
             status: "INVALID",
@@ -233,24 +245,23 @@ export const verifyTicketService = async (qrToken) => {
     // 3. Rechercher le billet correspondant
     const ticket = await Ticket.findOne({
         qrTokenHash: tokenHash
-    })
-        .select("+qrTokenHash")
-        .populate({
-            path: "exitRequest",
-            populate: [
-                {
-                    path: "refugee",
-                    select: "fullName officialId"
-                },
-                {
-                    path: "camp",
-                    select: "name code"
-                }
-            ]
-        });
+    }).select("+qrTokenHash").populate({
+        path: "exitRequest",
+        populate: [
+            {
+                path: "refugee",
+                select: "fullName officialId"
+            },
+            {
+                path: "camp",
+                select: "name code"
+            }
+        ]
+    });
 
     // 4. Vérifier si le billet existe
     if (!ticket) {
+        await logVerification(null, "INVALID");
         return {
             valid: false,
             status: "INVALID",
@@ -267,6 +278,7 @@ export const verifyTicketService = async (qrToken) => {
 
     // 6. Vérifier si le billet a été révoqué
     if (ticket.status === "REVOKED") {
+        await logVerification(ticket._id, "REVOKED");
         return {
             valid: false,
             status: "REVOKED",
@@ -279,6 +291,7 @@ export const verifyTicketService = async (qrToken) => {
 
     // 8. Vérifier la date de début de validité
     if (now < ticket.validFrom) {
+        await logVerification(ticket._id, "NOT_YET_VALID");
         return {
             valid: false,
             status: "NOT_YET_VALID",
@@ -287,10 +300,8 @@ export const verifyTicketService = async (qrToken) => {
     }
 
     // 9. Vérifier la date d'expiration
-    if (
-        ticket.status === "EXPIRED" ||
-        now > ticket.expiresAt
-    ) {
+    if (ticket.status === "EXPIRED" || now > ticket.expiresAt) {
+        await logVerification(ticket._id, "EXPIRED");
         return {
             valid: false,
             status: "EXPIRED",
@@ -299,6 +310,7 @@ export const verifyTicketService = async (qrToken) => {
     }
 
     // 10. Retourner les informations du billet
+    await logVerification(ticket._id, "VALID");
     return {
         valid: true,
         status: "VALID",

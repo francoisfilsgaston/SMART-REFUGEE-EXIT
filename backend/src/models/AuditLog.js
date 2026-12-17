@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = {
     REQUEST_SUBMITTED: "REQUEST_SUBMITTED",
     REQUEST_APPROVED: "REQUEST_APPROVED",
     REQUEST_REJECTED: "REQUEST_REJECTED",
+    TICKET_VERIFIED: "TICKET_VERIFIED",
     TICKET_ISSUED: "TICKET_ISSUED",
     TICKET_REVOKED: "TICKET_REVOKED",
     RENEWAL_APPROVED: "RENEWAL_APPROVED",
@@ -46,7 +47,8 @@ const auditLogSchema = new mongoose.Schema({
     // Identifiant de la ressource concernée
     resourceId: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true
+        refPath: "resourceType",
+        default: null
     },
 
     // Description complémentaire
