@@ -209,3 +209,115 @@ export const createTicketService = async (requestId, adminId) => {
         pdfDocument          //	Document PDF généré par PDFKit
     };
 };
+
+// Service pour vérifier un billet avec son QR code
+export const verifyTicketService = async (qrToken) => {
+
+    // 1. Vérifier le format du jeton
+    if (
+        typeof qrToken !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(qrToken)
+    ) {
+        return {
+            valid: false,
+            status: "INVALID",
+            message: "QR code invalide."
+        };
+    }
+
+    // 2. Calculer l'empreinte du jeton reçu
+    const tokenHash = createHash("sha256")
+        .update(qrToken)
+        .digest("hex");
+
+    // 3. Rechercher le billet correspondant
+    const ticket = await Ticket.findOne({
+        qrTokenHash: tokenHash
+    })
+        .select("+qrTokenHash")
+        .populate({
+            path: "exitRequest",
+            populate: [
+                {
+                    path: "refugee",
+                    select: "fullName officialId"
+                },
+                {
+                    path: "camp",
+                    select: "name code"
+                }
+            ]
+        });
+
+    // 4. Vérifier si le billet existe
+    if (!ticket) {
+        return {
+            valid: false,
+            status: "INVALID",
+            message: "Ce billet n'existe pas ou son QR code est invalide."
+        };
+    }
+
+    // 5. Vérifier si les informations liées au billet existent
+    if (!ticket.exitRequest || !ticket.exitRequest.refugee) {
+        throw new Error(
+            "Impossible de retrouver les informations du propriétaire du billet."
+        );
+    }
+
+    // 6. Vérifier si le billet a été révoqué
+    if (ticket.status === "REVOKED") {
+        return {
+            valid: false,
+            status: "REVOKED",
+            message: "Ce billet a été révoqué."
+        };
+    }
+
+    // 7. Récupérer la date actuelle
+    const now = new Date();
+
+    // 8. Vérifier la date de début de validité
+    if (now < ticket.validFrom) {
+        return {
+            valid: false,
+            status: "NOT_YET_VALID",
+            message: "Ce billet n'est pas encore valide."
+        };
+    }
+
+    // 9. Vérifier la date d'expiration
+    if (
+        ticket.status === "EXPIRED" ||
+        now > ticket.expiresAt
+    ) {
+        return {
+            valid: false,
+            status: "EXPIRED",
+            message: "Ce billet a expiré."
+        };
+    }
+
+    // 10. Retourner les informations du billet
+    return {
+        valid: true,
+        status: "VALID",
+        message: "Billet authentique et valide. Vérifiez l'identité du porteur.",
+        ticket: {
+            ticketNumber: ticket.ticketNumber,
+            status: ticket.status,
+            validFrom: ticket.validFrom,
+            expiresAt: ticket.expiresAt
+        },
+        refugee: {
+            fullName: ticket.exitRequest.refugee.fullName,
+            officialId: ticket.exitRequest.refugee.officialId
+        },
+        camp: ticket.exitRequest.camp
+            ? {
+                name: ticket.exitRequest.camp.name,
+                code: ticket.exitRequest.camp.code
+            }
+            : null
+    };
+};

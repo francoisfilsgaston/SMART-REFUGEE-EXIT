@@ -1,4 +1,4 @@
-import { createTicketService } from "../services/ticketService.js";
+import { createTicketService, verifyTicketService } from "../services/ticketService.js";
 
 // Controller pour créer et télécharger un billet PDF
 export const createTicket = async (req, res) => {
@@ -60,5 +60,28 @@ export const createTicket = async (req, res) => {
                 message: error.message
             });
         }
+    }
+};
+
+// Controller pour vérifier un billet avec son QR code
+export const verifyTicket = async (req, res) => {
+    try {
+        // Récupérer le jeton envoyé par le client
+        const { qrToken } = req.body;
+
+        // Appeler le service de vérification
+        const result = await verifyTicketService(qrToken);
+
+        // Retourner le résultat
+        res.status(200).json({
+            success: true,
+            data: result
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
     }
 };
