@@ -201,8 +201,7 @@ export const createTicketService = async (requestId, admin) => {
 };
 
 // Service pour vérifier un billet avec son QR code
-export const verifyTicketService = async (qrToken, agentId = null, ipAddress = null) => {
-
+export const verifyTicketService = async (qrToken, agentId, ipAddress = null) => {
     //  ---------------------------------------------------------------   
     // Fonction interne pour enregistrer chaque vérification
     const logVerification = async (ticketId, status) => {

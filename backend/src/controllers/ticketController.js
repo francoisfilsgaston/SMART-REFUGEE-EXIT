@@ -64,11 +64,18 @@ export const createTicket = async (req, res) => {
 // Controller pour vérifier un billet avec son QR code
 export const verifyTicket = async (req, res) => {
     try {
-        // Récupérer le jeton envoyé par le client
-        const { qrToken, agentId } = req.body;
+        // Récupérer le jeton QR envoyé par le client
+        const { qrToken } = req.body;
+
+        // Récupérer automatiquement l'identifiant de l'agent connecté
+        const agentId = req.user._id;
 
         // Appeler le service de vérification
-        const result = await verifyTicketService(qrToken, agentId, req.ip);
+        const result = await verifyTicketService(
+            qrToken,
+            agentId,
+            req.ip
+        );
 
         // Retourner le résultat
         res.status(200).json({
