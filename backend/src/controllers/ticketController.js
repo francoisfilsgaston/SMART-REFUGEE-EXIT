@@ -1,4 +1,4 @@
-import { createTicketService, verifyTicketService } from "../services/ticketService.js";
+import { createTicketService, revokeTicketService, verifyTicketService } from "../services/ticketService.js";
 
 // Controller pour créer et télécharger un billet PDF
 export const createTicket = async (req, res) => {
@@ -85,6 +85,37 @@ export const verifyTicket = async (req, res) => {
 
     } catch (error) {
         res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Controller pour révoquer un billet
+export const revokeTicket = async (req, res) => {
+    try {
+        // Récupérer l'identifiant du billet
+        const { ticketId } = req.params;
+
+        // Récupérer le motif de révocation
+        const { revocationReason } = req.body;
+
+        // Appeler le service avec l'administrateur connecté
+        const result = await revokeTicketService(
+            ticketId,
+            req.user,
+            revocationReason,
+            req.ip
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Billet révoqué avec succès.",
+            data: result
+        });
+
+    } catch (error) {
+        res.status(400).json({
             success: false,
             message: error.message
         });

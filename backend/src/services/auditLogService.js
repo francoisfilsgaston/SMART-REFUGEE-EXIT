@@ -28,3 +28,31 @@ export const createTicketVerificationLogService = async (ticketId, agentId, ipAd
 
     return auditLog;
 };
+
+// Service pour enregistrer la révocation d'un billet
+export const createTicketRevocationLogService = async (ticketId, adminId, revocationReason, ipAddress) => {
+
+    const auditLog = await AuditLog.create({
+
+        // Administrateur ayant révoqué le billet
+        performedBy: adminId,
+
+        // Action effectuée
+        action: AUDIT_ACTIONS.TICKET_REVOKED,
+
+        // Type de ressource
+        resourceType: "Ticket",
+
+        // Identifiant du billet
+        resourceId: ticketId,
+
+        // Motif de révocation
+        description: `Révocation du billet : ${revocationReason}`,
+
+        // Adresse IP de l'administrateur
+        ipAddress: ipAddress || null
+
+    });
+
+    return auditLog;
+};

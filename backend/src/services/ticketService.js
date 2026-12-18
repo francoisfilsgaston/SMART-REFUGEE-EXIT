@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";      //randomBytes: Générer un jeton aléatoire sécurisé.    createHash: Calculer l'empreinte du jeton.
 import QRCode from "qrcode";
 
-import Ticket from "../models/Ticket.js";
+import Ticket, { TICKET_STATUS } from "../models/Ticket.js";
 import ExitRequest from "../models/ExitRequest.js";
 import User, { USER_ROLES } from "../models/User.js";
 
@@ -9,7 +9,7 @@ import { generateTicketPdf } from "../utils/generateTicketPdf.js";
 import Refugee from "../models/Refugee.js";
 import Camp from "../models/Camp.js";
 
-import { createTicketVerificationLogService } from "./auditLogService.js";
+import { createTicketRevocationLogService, createTicketVerificationLogService } from "./auditLogService.js";
 
 // Obtenir la date actuelle au Burundi    :Notre application doit respecter le calendrier du Burundi, même si le serveur est hébergé dans un autre pays.
 const getBurundiToday = () => {
@@ -318,5 +318,87 @@ export const verifyTicketService = async (qrToken, agentId, ipAddress = null) =>
                 code: ticket.exitRequest.camp.code
             }
             : null
+    };
+};
+
+// Service pour révoquer un billet
+export const revokeTicketService = async (ticketId, admin, revocationReason, ipAddress = null) => {
+
+    // 1. Vérifier le rôle de l'administrateur
+    if (
+        ![
+            USER_ROLES.SUPER_ADMIN,
+            USER_ROLES.CAMP_ADMIN
+        ].includes(admin.role)
+    ) {
+        throw new Error("Vous n'êtes pas autorisé à révoquer ce billet.");
+    }
+
+    // 2. Vérifier le motif de révocation
+    if (
+        typeof revocationReason !== "string" ||
+        revocationReason.trim().length < 5 ||
+        revocationReason.trim().length > 500
+    ) {
+        throw new Error(
+            "Le motif de révocation doit contenir entre 5 et 500 caractères."
+        );
+    }
+
+    // 3. Rechercher le billet et sa demande de sortie
+    const ticket = await Ticket.findById(ticketId)
+        .populate("exitRequest");
+
+    if (!ticket) {
+        throw new Error("Billet introuvable.");
+    }
+
+    // 4. Vérifier le camp de l'administrateur
+    if (admin.role === USER_ROLES.CAMP_ADMIN) {
+
+        const assignedCampIds = admin.assignedCamps.map(
+            campId => campId.toString()
+        );
+
+        const ticketCampId = ticket.exitRequest.camp.toString();
+
+        if (!assignedCampIds.includes(ticketCampId)) {
+            throw new Error(
+                "Vous n'êtes pas autorisé à révoquer un billet de ce camp."
+            );
+        }
+    }
+
+    // 5. Vérifier que le billet est encore actif et non expiré
+    if (
+        ticket.status !== TICKET_STATUS.ACTIVE ||
+        ticket.expiresAt <= new Date()
+    ) {
+        throw new Error(
+            "Seul un billet actif et non expiré peut être révoqué."
+        );
+    }
+
+    // 6. Révoquer le billet
+    ticket.status = TICKET_STATUS.REVOKED;
+    ticket.revokedAt = new Date();
+    ticket.revocationReason = revocationReason.trim();
+
+    await ticket.save();
+
+    // 7. Enregistrer la révocation dans AuditLog
+    await createTicketRevocationLogService(
+        ticket._id,
+        admin._id,
+        revocationReason.trim(),
+        ipAddress
+    );
+
+    // 8. Retourner les informations du billet révoqué
+    return {
+        ticketNumber: ticket.ticketNumber,
+        status: ticket.status,
+        revokedAt: ticket.revokedAt,
+        revocationReason: ticket.revocationReason
     };
 };
