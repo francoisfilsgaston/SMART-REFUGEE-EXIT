@@ -27,33 +27,23 @@ export const createExitRequest = async (req, res) => {
 // Controller pour approuver une demande de sortie
 export const approveExitRequest = async (req, res) => {
     try {
-
-        // Récupérer l'identifiant de la demande
         const { id } = req.params;
 
-        // Récupérer l'identifiant de l'administrateur
-        const { adminId } = req.body;
-
-        // Appeler le service
         const approvedRequest = await approveExitRequestService(
             id,
-            adminId
+            req.user
         );
 
-        // Retourner la réponse
         res.status(200).json({
             success: true,
             message: "Demande de sortie approuvée avec succès.",
             data: approvedRequest
         });
-
     } catch (error) {
-
         res.status(400).json({
             success: false,
             message: error.message
         });
-
     }
 };
 
@@ -61,11 +51,11 @@ export const approveExitRequest = async (req, res) => {
 export const rejectExitRequest = async (req, res) => {
     try {
         const { id } = req.params;
-        const { adminId, rejectionReason } = req.body;
+        const { rejectionReason } = req.body;
 
         const rejectedRequest = await rejectExitRequestService(
             id,
-            adminId,
+            req.user,
             rejectionReason
         );
 
@@ -74,7 +64,6 @@ export const rejectExitRequest = async (req, res) => {
             message: "Demande de sortie rejetée avec succès.",
             data: rejectedRequest
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,

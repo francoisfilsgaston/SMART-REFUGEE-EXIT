@@ -13,11 +13,11 @@ const adminAccess = [
 //POST: Créer une demande de sortie
 router.post("/", createExitRequest);
 
-// PATCH : Approuver une demande de sortie
-router.patch("/:id/approve", approveExitRequest);
+// Approuver une demande (SUPER_ADMIN et CAMP_ADMIN)
+router.patch("/:id/approve", adminAccess, approveExitRequest);
 
-// PATCH : Rejeter une demande de sortie
-router.patch("/:id/reject", rejectExitRequest);
+// Rejeter une demande (SUPER_ADMIN et CAMP_ADMIN)
+router.patch("/:id/reject", adminAccess, rejectExitRequest);
 
 // Récupérer toutes les demandes
 router.get("/", adminAccess, getAllExitRequests);

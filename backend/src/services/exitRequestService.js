@@ -159,21 +159,9 @@ export const createExitRequestService = async (requestData) => {
 };
 
 // Service pour approuver une demande de sortie
-export const approveExitRequestService = async (requestId, adminId) => {
+export const approveExitRequestService = async (requestId, admin) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte de l'administrateur est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -185,14 +173,14 @@ export const approveExitRequestService = async (requestId, adminId) => {
         );
     }
 
-    // 4. Vérifier que la demande existe
+    // 2. Vérifier que la demande existe
     const existingRequest = await ExitRequest.findById(requestId);
 
     if (!existingRequest) {
         throw new Error("Demande de sortie introuvable.");
     }
 
-    // Vérifier que l'administrateur est affecté au camp concerné
+    //3. Vérifier que l'administrateur est affecté au camp concerné
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
         !admin.assignedCamps.some(
@@ -204,7 +192,7 @@ export const approveExitRequestService = async (requestId, adminId) => {
         );
     }
 
-    // 5. Vérifier le statut actuel de la demande
+    // 4. Vérifier le statut actuel de la demande
     const allowedStatuses = ["PENDING", "UNDER_REVIEW"];
 
     if (!allowedStatuses.includes(existingRequest.status)) {
@@ -213,7 +201,7 @@ export const approveExitRequestService = async (requestId, adminId) => {
         );
     }
 
-    // 6. Mettre à jour la demande
+    // 5. Mettre à jour la demande
     const approvedRequest = await ExitRequest.findOneAndUpdate(       //recherche une demande et la modifie
         {
             _id: requestId,                                           //MongoDB ne modifiera la demande que si son identifiant correspond,
@@ -239,7 +227,7 @@ export const approveExitRequestService = async (requestId, adminId) => {
         );
     }
 
-    // 7. Retourner la demande approuvée
+    // 6. Retourner la demande approuvée
     return approvedRequest;
 };
 
