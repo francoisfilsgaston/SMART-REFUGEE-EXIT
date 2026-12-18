@@ -345,21 +345,9 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
 };
 
 // Service pour récupérer toutes les demandes de sortie
-export const getAllExitRequestsService = async (adminId) => {
+export const getAllExitRequestsService = async (admin) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -371,7 +359,7 @@ export const getAllExitRequestsService = async (adminId) => {
         );
     }
 
-    // 4. Préparer les critères de recherche
+    // 2. Préparer les critères de recherche
     let filter = {};             //Un filtre vide signifie que MongoDB recuperer toutes les demandes
 
     // Un administrateur de camp consulte uniquement les demandes de ses camps
@@ -381,33 +369,21 @@ export const getAllExitRequestsService = async (adminId) => {
         };
     }
 
-    // 5. Récupérer les demandes depuis MongoDB
+    // 3. Récupérer les demandes depuis MongoDB
     const requests = await ExitRequest.find(filter)
         .populate("refugee", "officialId fullName")
         .populate("camp", "name code province commune")
         .populate("reviewedBy", "fullName email role")
         .sort({ createdAt: -1 });                        //Les demandes les plus recentes apparaissent en premier.
 
-    // 6. Retourner les demandes
+    // 4. Retourner les demandes
     return requests;
 };
 
 // Service pour récupérer une demande précise
-export const getExitRequestByIdService = async (requestId, adminId) => {
+export const getExitRequestByIdService = async (requestId, admin) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -419,7 +395,7 @@ export const getExitRequestByIdService = async (requestId, adminId) => {
         );
     }
 
-    // 4. Rechercher la demande
+    // 2. Rechercher la demande
     const existingRequest = await ExitRequest.findById(requestId)
         .populate("refugee", "officialId fullName")
         .populate("camp", "name code province commune")
@@ -429,7 +405,7 @@ export const getExitRequestByIdService = async (requestId, adminId) => {
         throw new Error("Demande de sortie introuvable.");
     }
 
-    // 5. Vérifier l'affectation au camp
+    // 3. Vérifier l'affectation au camp
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
         !admin.assignedCamps.some(
@@ -441,12 +417,12 @@ export const getExitRequestByIdService = async (requestId, adminId) => {
         );
     }
 
-    // 6. Retourner la demande
+    // 4. Retourner la demande
     return existingRequest;
 };
 
 // Service pour récupérer les demandes selon leur statut
-export const getExitRequestsByStatusService = async (status, adminId) => {
+export const getExitRequestsByStatusService = async (status, admin) => {
 
     // 1. Vérifier que le statut est valide
     const allowedStatuses = [
@@ -461,19 +437,7 @@ export const getExitRequestsByStatusService = async (status, adminId) => {
         throw new Error("Le statut demandé est invalide.");
     }
 
-    // 2. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 3. Vérifier que le compte est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 4. Vérifier le rôle de l'administrateur
+    // 2. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -485,7 +449,7 @@ export const getExitRequestsByStatusService = async (status, adminId) => {
         );
     }
 
-    // 5. Préparer les critères de recherche
+    // 3. Préparer les critères de recherche
     let filter = {                          //Elle indique a MongoDB de rechercher uniquement les demandes correspondant au statut recu.
         status: status                      //Exemple: status="PENDING"    MongoDB recherchera uniquement les demandes en attente.
     };
@@ -497,33 +461,21 @@ export const getExitRequestsByStatusService = async (status, adminId) => {
         };
     }
 
-    // 6. Récupérer les demandes
+    // 4. Récupérer les demandes
     const requests = await ExitRequest.find(filter)
         .populate("refugee", "officialId fullName")
         .populate("camp", "name code province commune")
         .populate("reviewedBy", "fullName email role")
         .sort({ createdAt: -1 });
 
-    // 7. Retourner les résultats
+    // 5. Retourner les résultats
     return requests;
 };
 
 // Service pour récupérer les demandes d'un camp précis
-export const getExitRequestsByCampService = async (campId, adminId) => {
+export const getExitRequestsByCampService = async (campId, admin) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -535,14 +487,14 @@ export const getExitRequestsByCampService = async (campId, adminId) => {
         );
     }
 
-    // 4. Vérifier que le camp existe
+    // 2. Vérifier que le camp existe
     const existingCamp = await Camp.findById(campId);
 
     if (!existingCamp) {
         throw new Error("Camp introuvable.");
     }
 
-    // 5. Vérifier l'affectation de l'administrateur au camp
+    // 3. Vérifier l'affectation de l'administrateur au camp
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
         !admin.assignedCamps.some(                                              //.some() vérifie si au moins un élément d’un tableau satisfait une condition. Il renvoie true dès qu’il en trouve un, sinon false.
@@ -555,7 +507,7 @@ export const getExitRequestsByCampService = async (campId, adminId) => {
         );
     }
 
-    // 6. Rechercher les demandes du camp
+    // 4. Rechercher les demandes du camp
     const requests = await ExitRequest.find({
         camp: campId                                             //Elle demande a MongoDB de recuperer uniquement les demandes dont les champs camp correspond a l'identifiant fourni.
     })
@@ -564,6 +516,6 @@ export const getExitRequestsByCampService = async (campId, adminId) => {
         .populate("reviewedBy", "fullName email role")
         .sort({ createdAt: -1 });
 
-    // 7. Retourner les résultats
+    // 5. Retourner les résultats
     return requests;
 };

@@ -1,7 +1,14 @@
 import express from "express";
+import { authenticate } from "../middlewares/authMiddleware.js";
+import { authorize } from "../middlewares/authorize.js";
 import { approveExitRequest, createExitRequest, getAllExitRequests, getExitRequestById, getExitRequestsByCamp, getExitRequestsByStatus, rejectExitRequest } from "../controllers/exitRequestController.js";
 
 const router = express.Router();
+
+const adminAccess = [
+    authenticate,                           //vérifie que l'utilisateur est connecté et que son compte est actif.
+    authorize("SUPER_ADMIN", "CAMP_ADMIN")  //vérifie qu'il possède le rôle SUPER_ADMIN ou CAMP_ADMIN
+];
 
 //POST: Créer une demande de sortie
 router.post("/", createExitRequest);
@@ -12,17 +19,17 @@ router.patch("/:id/approve", approveExitRequest);
 // PATCH : Rejeter une demande de sortie
 router.patch("/:id/reject", rejectExitRequest);
 
-// GET : Récupérer toutes les demandes de sortie
-router.get("/admin/:adminId", getAllExitRequests);
+// Récupérer toutes les demandes
+router.get("/", adminAccess, getAllExitRequests);
 
-// GET : Récupérer une demande précise
-router.get("/admin/:adminId/:id", getExitRequestById);
+// Récupérer les demandes par statut
+router.get("/status/:status", adminAccess, getExitRequestsByStatus);
 
-// GET : Récupérer les demandes selon leur statut
-router.get("/admin/:adminId/status/:status", getExitRequestsByStatus);
+// Récupérer les demandes par camp
+router.get("/camp/:campId", adminAccess, getExitRequestsByCamp);
 
-// GET : Récupérer les demandes d'un camp précis
-router.get("/admin/:adminId/camp/:campId", getExitRequestsByCamp);
+// Récupérer une demande par son ID
+router.get("/:id", adminAccess, getExitRequestById);
 
 
 export default router;

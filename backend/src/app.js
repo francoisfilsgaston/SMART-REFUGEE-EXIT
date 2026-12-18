@@ -8,6 +8,7 @@ import campRoutes from "./routes/campRoutes.js";
 import refugeeRoutes from "./routes/refugeeRoutes.js"
 import exitRequestRoutes from "./routes/exitRequestRoutes.js"
 import ticketRoutes from "./routes/ticketRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use("/api/camps", campRoutes);
 app.use("/api/refugees", refugeeRoutes);
 app.use("/api/exit-requests", exitRequestRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/auth", authRoutes);
 
 // ==========================================
 // 4. ROUTE INCONNUE

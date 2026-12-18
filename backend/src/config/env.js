@@ -15,6 +15,10 @@ const envSchema = z.object({
         message: "MONGODB_URI est obligatoire"
     }),
 
+    JWT_SECRET: z.string().min(64, {
+        message: "JWT_SECRET doit contenir au moins 64 caractères"
+    }),
+
     NODE_ENV: z.enum([
         "development",
         "production",

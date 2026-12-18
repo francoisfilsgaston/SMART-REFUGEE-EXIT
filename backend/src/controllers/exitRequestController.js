@@ -86,9 +86,7 @@ export const rejectExitRequest = async (req, res) => {
 // Controller pour récupérer toutes les demandes de sortie
 export const getAllExitRequests = async (req, res) => {
     try {
-        const { adminId } = req.params;
-
-        const requests = await getAllExitRequestsService(adminId);
+        const requests = await getAllExitRequestsService(req.user);
 
         res.status(200).json({
             success: true,
@@ -96,7 +94,6 @@ export const getAllExitRequests = async (req, res) => {
             total: requests.length,
             data: requests
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,
@@ -108,11 +105,11 @@ export const getAllExitRequests = async (req, res) => {
 // Controller pour récupérer une demande précise
 export const getExitRequestById = async (req, res) => {
     try {
-        const { id, adminId } = req.params;
+        const { id } = req.params;
 
         const request = await getExitRequestByIdService(
             id,
-            adminId
+            req.user
         );
 
         res.status(200).json({
@@ -120,7 +117,6 @@ export const getExitRequestById = async (req, res) => {
             message: "Demande de sortie récupérée avec succès.",
             data: request
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,
@@ -132,18 +128,20 @@ export const getExitRequestById = async (req, res) => {
 // Controller pour récupérer les demandes selon leur statut
 export const getExitRequestsByStatus = async (req, res) => {
     try {
-        const { adminId, status } = req.params;
+        const { status } = req.params;
 
-        const requests = await getExitRequestsByStatusService(status, adminId);
+        const requests = await getExitRequestsByStatusService(
+            status,
+            req.user
+        );
 
         res.status(200).json({
             success: true,
             message: "Demandes récupérées avec succès.",
-            status: status,
+            status,
             total: requests.length,
             data: requests
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,
@@ -155,21 +153,20 @@ export const getExitRequestsByStatus = async (req, res) => {
 // Controller pour récupérer les demandes d'un camp précis
 export const getExitRequestsByCamp = async (req, res) => {
     try {
-        const { adminId, campId } = req.params;
+        const { campId } = req.params;
 
         const requests = await getExitRequestsByCampService(
             campId,
-            adminId
+            req.user
         );
 
         res.status(200).json({
             success: true,
             message: "Demandes du camp récupérées avec succès.",
-            campId: campId,
+            campId,
             total: requests.length,
             data: requests
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,
