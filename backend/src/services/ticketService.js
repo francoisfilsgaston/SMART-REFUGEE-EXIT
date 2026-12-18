@@ -38,21 +38,9 @@ const toBurundiDate = (date) => {
 };
 
 // Service pour créer un billet de sortie
-export const createTicketService = async (requestId, adminId) => {
+export const createTicketService = async (requestId, admin) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -64,14 +52,14 @@ export const createTicketService = async (requestId, adminId) => {
         );
     }
 
-    // 4. Vérifier que la demande existe
+    // 2. Vérifier que la demande existe
     const existingRequest = await ExitRequest.findById(requestId);
 
     if (!existingRequest) {
         throw new Error("Demande de sortie introuvable.");
     }
 
-    // 5. Vérifier l'affectation au camp
+    // 3. Vérifier l'affectation au camp
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
         !admin.assignedCamps.some(
@@ -84,14 +72,14 @@ export const createTicketService = async (requestId, adminId) => {
         );
     }
 
-    // 6. Vérifier que la demande est approuvée
+    // 4. Vérifier que la demande est approuvée
     if (existingRequest.status !== "APPROVED") {
         throw new Error(
             "Seules les demandes approuvées peuvent recevoir un billet."
         );
     }
 
-    // 7. Vérifier les dates
+    // 5. Vérifier les dates
     const today = getBurundiToday();
 
     const departureDate = toBurundiDate(
@@ -116,7 +104,7 @@ export const createTicketService = async (requestId, adminId) => {
         );
     }
 
-    // 8. Vérifier qu'un billet n'existe pas déjà
+    // 6. Vérifier qu'un billet n'existe pas déjà
     const existingTicket = await Ticket.findOne({
         exitRequest: requestId
     });
@@ -127,7 +115,7 @@ export const createTicketService = async (requestId, adminId) => {
         );
     }
 
-    // 9. Générer un jeton sécurisé
+    // 7. Générer un jeton sécurisé
     const qrToken = randomBytes(32).toString("hex");            //Cette instruction génère une valeur aléatoire difficile à deviner
 
     const qrTokenHash = createHash("sha256")                   //Nous enregistrons uniquement l'empreinte dans MongoDB.  Pour éviter de stocker directement le jeton secret utilisé pour vérifier le billet.  Le jeton original sera utilisé pour construire le QR code.
@@ -137,11 +125,11 @@ export const createTicketService = async (requestId, adminId) => {
     // Générer l'image du QR code à partir du jeton
     const qrImage = await QRCode.toDataURL(qrToken);      //toDataURL(): transforme le jeton en image QR au format Data URL.
 
-    // 10. Générer un numéro unique
+    // 8. Générer un numéro unique
     const ticketNumber =
         `SRE-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
-    // 11. Préparer les dates de validité
+    // 9. Préparer les dates de validité
     const [depYear, depMonth, depDay] = departureDate
         .split("-")
         .map(Number);
@@ -160,7 +148,7 @@ export const createTicketService = async (requestId, adminId) => {
         Date.UTC(retYear, retMonth - 1, retDay, 21, 59, 59, 999)
     );
 
-    // 12. Créer le billet dans MongoDB
+    // 10. Créer le billet dans MongoDB
     const newTicket = await Ticket.create({
         exitRequest: requestId,
         ticketNumber,
@@ -198,12 +186,12 @@ export const createTicketService = async (requestId, adminId) => {
         qrImage
     );
 
-    // 13. Préparer les informations du billet sans exposer son empreinte
+    // 11. Préparer les informations du billet sans exposer son empreinte
     const ticketData = newTicket.toObject();
 
     delete ticketData.qrTokenHash;  //qrTokenHash: son empreinte SHA-256, conservée dans MongoDB pour vérifier le QR code
 
-    // 14. Retourner le billet et le jeton destiné au QR code
+    // 12. Retourner le billet et le jeton destiné au QR code
     return {
         ticket: ticketData,   //Informations du billet
         // qrToken,           //qrToken: Le jeton original qui servira a generer le QR code, commenter car notre qrImage contient deja qrToken

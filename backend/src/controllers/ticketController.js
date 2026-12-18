@@ -3,14 +3,12 @@ import { createTicketService, verifyTicketService } from "../services/ticketServ
 // Controller pour créer et télécharger un billet PDF
 export const createTicket = async (req, res) => {
     try {
-        // 1. Récupérer les identifiants
-        const { requestId } = req.params;
-        const { adminId } = req.body;
 
-        // 2. Appeler le service
+        const { requestId } = req.params;
+
         const result = await createTicketService(
             requestId,
-            adminId
+            req.user
         );
 
         // 3. Récupérer le document PDF

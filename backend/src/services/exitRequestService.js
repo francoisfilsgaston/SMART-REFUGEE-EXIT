@@ -232,21 +232,9 @@ export const approveExitRequestService = async (requestId, admin) => {
 };
 
 // Service pour rejeter une demande de sortie
-export const rejectExitRequestService = async (requestId, adminId, rejectionReason) => {
+export const rejectExitRequestService = async (requestId, admin, rejectionReason) => {
 
-    // 1. Vérifier que l'administrateur existe
-    const admin = await User.findById(adminId);
-
-    if (!admin) {
-        throw new Error("Administrateur introuvable.");
-    }
-
-    // 2. Vérifier que le compte de l'administrateur est actif
-    if (!admin.isActive) {
-        throw new Error("Ce compte administrateur est désactivé.");
-    }
-
-    // 3. Vérifier le rôle de l'administrateur
+    // 1. Vérifier le rôle de l'administrateur
     const authorizedRoles = [
         USER_ROLES.SUPER_ADMIN,
         USER_ROLES.CAMP_ADMIN
@@ -258,7 +246,7 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
         );
     }
 
-    // 4. Vérifier que le motif de rejet est fourni
+    // 2. Vérifier que le motif de rejet est fourni
     if (
         typeof rejectionReason !== "string" ||
         rejectionReason.trim().length < 5
@@ -274,14 +262,14 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
         );
     }
 
-    // 5. Vérifier que la demande existe
+    // 3. Vérifier que la demande existe
     const existingRequest = await ExitRequest.findById(requestId);
 
     if (!existingRequest) {
         throw new Error("Demande de sortie introuvable.");
     }
 
-    // 6. Vérifier que l'administrateur est affecté au camp concerné
+    // 4. Vérifier que l'administrateur est affecté au camp concerné
     if (
         admin.role === USER_ROLES.CAMP_ADMIN &&
         !admin.assignedCamps.some(
@@ -293,7 +281,7 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
         );
     }
 
-    // 7. Vérifier le statut actuel de la demande
+    // 5. Vérifier le statut actuel de la demande
     const allowedStatuses = ["PENDING", "UNDER_REVIEW"];
 
     if (!allowedStatuses.includes(existingRequest.status)) {
@@ -302,7 +290,7 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
         );
     }
 
-    // 8. Rejeter la demande
+    // 6. Rejeter la demande
     const rejectedRequest = await ExitRequest.findOneAndUpdate(
         {
             _id: requestId,
@@ -328,7 +316,7 @@ export const rejectExitRequestService = async (requestId, adminId, rejectionReas
         );
     }
 
-    // 9. Retourner la demande rejetée
+    // 7. Retourner la demande rejetée
     return rejectedRequest;
 };
 
